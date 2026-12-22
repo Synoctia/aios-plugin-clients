@@ -39,8 +39,15 @@ Pour la suite, remplace `python3` par `python` sous Windows. Arrête-toi si une 
 3. Vérifie avec `python3 -I -B "$outil" verifier --root .`, `python3 systeme/scripts/plugins.py liste` et `python3 systeme/scripts/index.py --check`. Le catalogue doit contenir une seule entrée Clients.
 4. Redémarre Interface. Vérifie la liste dans Clients et les deux skills dans Système. Il peut falloir une nouvelle session d’agent.
 
-## Maintenance
+## Mettre à jour
 
-Utilise le script du clone externe avec Interface arrêtée. Pour une mise à jour, clone le nouveau tag puis utilise `maj --root .`. Le téléchargement par le socle seul ne gère ni l’activation ni le retour arrière. Pour retirer le plugin, lance `retirer --root .`. Pour retrouver la version sauvegardée, utilise `restaurer --root . --sauvegarde NOM`. Un retour à l’état précédant la première installation retire l’activation.
+L’activation ajoute une entrée dans `plugins/catalogue.json` et déclare le type client et ses champs uniquement dans « Ce workspace » de `systeme/metadonnees.md`. Elle installe les deux guides de skills dans `skills/` et régénère leurs index. Le code des skills reste dans le plugin. Les scripts du socle et le code d’Interface restent intacts.
+
+
+Utilise le script du clone externe avec Interface arrêtée. Pour une mise à jour, clone le nouveau tag puis utilise `maj --root .`. Le téléchargement par le socle seul ne gère ni l’activation ni le retour arrière.
+
+## Débrancher
+
+Avec le script externe et Interface arrêtée, lance `retirer --root .`. Pour retrouver la version sauvegardée, utilise `restaurer --root . --sauvegarde NOM`. Un retour à l’état précédant la première installation retire l’activation.
 
 Les sauvegardes locales du code vivent dans `.git/clients/versions/`. Les fiches, la déclaration de leurs champs et le choix de domaine restent en place lors du retrait. Le retrait enlève les deux skills et conserve leurs éventuels retours. Le catalogue retrouve son entrée d’origine si elle existait. Sauvegarde séparément l’AIOS, les PDF et les projets. Voir le [guide](GUIDE.md).

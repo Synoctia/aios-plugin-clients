@@ -1,5 +1,6 @@
 """Recette en ligne dans un AIOS jetable. Après publication, ajouter --catalogue."""
 from contextlib import contextmanager
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -81,6 +82,21 @@ def interface(root, port):
                 proc.wait(timeout=15)
 
 
+def fingerprint(root):
+    # Les extensions de métadonnées et les index générés sont locaux au workspace.
+    files = [root / 'systeme/doctrine.md', root / 'systeme/contrat.json']
+    for folder in ('systeme/scripts', 'plugins/interface', 'skills'):
+        for file in (root / folder).rglob('*'):
+            rel = file.relative_to(root)
+            if rel.parts[0] == 'skills' and (rel.parts[1] in ('creer-client', 'suivi-client') or rel.name == '_index.md'):
+                continue
+            if '__pycache__' not in rel.parts and file.is_file() and (folder != 'plugins/interface' or file.suffix in ('.js', '.cjs', '.mjs', '.css', '.py')):
+                files.append(file)
+    result = {f.relative_to(root): hashlib.sha256(f.read_bytes()).digest() for f in files}
+    result['base'] = (root / 'systeme/metadonnees.md').read_bytes().split(b'## Ce workspace')[0]
+    return result
+
+
 def test(tmp, catalogue):
     root, old = tmp / 'aios', tmp / 'rc'
     run(tmp, 'git', 'clone', '-q', 'https://github.com/thomrichard/aios-V2.git', root)
@@ -96,10 +112,13 @@ def test(tmp, catalogue):
     run(root, *PY, 'systeme/scripts/verifier.py')
     print('AIOS et Interface OK', run(root, 'git', 'rev-parse', '--short', 'HEAD').strip())
 
+    base = fingerprint(root)
+
     def install(action, *args, source=PLUGIN, fail=False):
         result = run(root, *PY, '-I', source / 'installer.py', action, '--root', root, *args, fail=fail)
         if not fail:
             print(result.strip())
+        assert fingerprint(root) == base, 'Modification du socle ou du code Interface'
         return result
 
     def snapshot(out):
@@ -177,6 +196,8 @@ def test(tmp, catalogue):
     check('0.1.0 ')
     with interface(root, port) as api:
         assert api()['rows'] == after['rows']
+    assert fingerprint(root) == base
+    print('Socle et code Interface inchangés')
     print('Retrait, réactivation et conservation des fiches OK')
 
 

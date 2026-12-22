@@ -133,7 +133,7 @@ def metadata(raw):
             else:
                 entries.append(f'| {name} | {description} | {typ} | {rest} |'+nl)
         lines[header+2:header+2] = entries
-    add('Type',[('client','Suivi commercial de Clients','actif, archive','archive | `domaines/<domaine>/<slug>.md`')])
+    add('Type',[('client','Suivi commercial de Clients','actif, archive','archive | `domaines/<domaine>/<slug>/<slug>.md`')])
     add('Champ',[(k,v,'date' if k=='relance' else 'texte','aucun') for k,v in CHAMPS.items()])
     return (before+mark+''.join(lines)).encode()
 
