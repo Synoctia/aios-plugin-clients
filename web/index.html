@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="fr" data-mode="jour" data-couleur="braise">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Clients</title>
+<link rel="icon" href="/assets/sm4rt-hex.svg">
+<script src="/assets/token.js"></script>
+<script src="/assets/apparence.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="clients.css">
+</head>
+<body data-page="clients">
+<script src="/assets/menu.js"></script>
+<main id="main">
+  <header class="top">
+    <h1><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2q0-5 7-5t7 5v2M16 3a4 4 0 0 1 0 8M18 14q4 1 4 6"/></svg> Clients</h1>
+    <div class="tools">
+      <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" id="search" placeholder="Rechercher un client…" aria-label="Rechercher un client" autocomplete="off"></label>
+      <button class="btn primaire" id="add" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Nouveau client</button>
+    </div>
+  </header>
+  <div id="error" role="alert" hidden></div>
+  <section class="panneau trait" aria-labelledby="title">
+    <div class="intro">
+      <div><h2 id="title">Suivi commercial</h2><p id="today"></p></div>
+      <div class="numbers">
+        <div title="Somme des montants en cours, hors demandes acceptées, sans suite et archivées"><button type="button" data-shortcut="potential" aria-pressed="false" aria-controls="rows" title="Afficher · Affaires en cours"><strong id="potential">…</strong><small>Montant potentiel</small></button></div>
+        <div><button type="button" data-shortcut="pending" aria-pressed="false" aria-controls="rows" title="Afficher · Devis sans réponse"><strong id="pending">…</strong><small>Devis sans réponse</small></button></div>
+        <div><button type="button" data-shortcut="late" aria-pressed="false" aria-controls="rows" title="Afficher · Relances en retard"><strong id="late">…</strong><small>Relances en retard</small></button></div>
+      </div>
+    </div>
+    <nav id="views" aria-label="Sélection des clients">
+      <button data-view="all" aria-pressed="true">Tous <span></span></button>
+      <button data-view="due" aria-pressed="false">À relancer <span></span></button>
+      <button data-view="billing" aria-pressed="false">Facturation <span></span></button>
+      <button data-view="archives" aria-pressed="false">Archives <span></span></button>
+    </nav>
+    <div id="selection" hidden>
+      <span role="status" id="selection-text"></span>
+      <button type="button" id="clear-selection">Voir tous les clients</button>
+    </div>
+    <div id="billing-tools" hidden>
+      <label>Afficher
+        <select id="bill-filter">
+          <option value="open">À traiter</option>
+          <option value="draft">À facturer</option>
+          <option value="unpaid">À encaisser</option>
+          <option value="late">En retard</option>
+          <option value="paid">Payées</option>
+          <option value="all">Toutes</option>
+        </select>
+      </label>
+      <p id="billing-info" role="status"></p>
+    </div>
+    <div class="row labels" aria-hidden="true"><span>Client</span><span>Étape</span><span>Montant</span><span>Prochaine action</span><span>Rappel</span></div>
+    <div id="rows"></div>
+  </section>
+  <footer class="info"><span>Clients · 0.1.0-rc.1 · Données locales</span><span>Relances manuelles, sans envoi automatique.</span>
+    <div class="data-tools"><button class="btn petit" id="data-menu">Sauvegardes</button>
+    <button class="btn petit" id="csv" disabled>Exporter la liste en CSV</button></div></footer>
+  <dialog id="data-dialog" aria-labelledby="data-title">
+    <form method="dialog">
+      <header><h2 id="data-title">Sauvegardes</h2><button class="btn petit">Fermer</button></header>
+      <div class="body">
+        <p>La sauvegarde JSON inclut tous les clients, les archives, les échanges et les liens. Les PDF et les fichiers des projets sont à sauvegarder séparément.</p>
+        <button id="backup" class="btn primaire" type="button">Télécharger la sauvegarde</button>
+        <label>Restaurer une sauvegarde JSON<input type="file" id="import-file" accept=".json,application/json"></label>
+        <button type="button" class="btn" id="undo-data" hidden>Revenir à l’état avant restauration</button>
+        <p id="data-message" role="status"></p>
+        <button type="button" class="btn" id="restore" hidden>Confirmer le remplacement</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="detail" aria-labelledby="heading">
+    <form id="form" autocomplete="off">
+      <header><h2 id="heading"></h2><button class="btn petit" id="cancel" type="button">Fermer</button></header>
+      <div class="body">
+        <div id="client-data">
+          <div id="last" hidden></div>
+          <fieldset id="fields">
+            <details id="contact"><summary>Coordonnées</summary>
+              <div class="grid">
+                <label class="wide">Client ou entreprise<input name="name" maxlength="100" required placeholder="Ex. Atelier des Pins"></label>
+                <label>Interlocuteur<input name="person" maxlength="100"></label>
+                <label>Téléphone<input name="phone" type="tel" maxlength="40"></label>
+                <label class="wide">E-mail<input name="email" type="email" maxlength="200"></label>
+              </div>
+            </details>
+            <div class="grid">
+              <div class="wide deal-name">
+                <label>Affaire<input name="subject" maxlength="160" placeholder="Ex. Refonte du site"></label>
+                <button type="button" class="btn petit" id="new-deal" hidden>+ Nouvelle affaire</button>
+              </div>
+              <label>Étape<select name="stage">
+                <option>Premier contact</option><option>Besoin identifié</option><option>Devis à préparer</option><option>Devis envoyé</option><option>Devis accepté</option><option>Sans suite</option>
+              </select></label>
+              <label>Montant (€)<input name="amount" inputmode="decimal" maxlength="16" placeholder="Facultatif"></label>
+              <details class="wide" id="quote">
+                <summary>Devis</summary>
+                <div class="grid">
+                  <label>Référence du devis<input name="quote" maxlength="80" placeholder="Ex. D-2026-01"></label>
+                  <label>PDF dans l’AIOS<select name="pdf"></select></label>
+                </div><div id="quote-link"></div>
+              </details>
+              <label class="wide" id="notes">Noter un échange<textarea name="note" rows="2" maxlength="1500" placeholder="Ex. Le client attend un devis révisé."></textarea></label>
+              <label class="wide" id="action">Prochaine action<input name="action" maxlength="250" placeholder="Ex. Confirmer les dates de la mission"></label>
+              <label id="date-field"><span id="when">Date de relance</span><input type="date" name="date" min="1900-01-01" max="9999-12-31"></label>
+              <div class="shortcuts" id="shortcuts">
+                <button type="button" class="btn petit" id="later" title="Fixer la relance à sept jours à partir d’aujourd’hui">Dans 7 jours</button>
+                <button type="button" class="btn petit" id="done">Clore la relance</button>
+              </div>
+              <p class="wide" id="finished" hidden>La relance commerciale est terminée. Les paiements restent suivis.</p>
+            </div>
+          </fieldset>
+          <details id="past" class="section" hidden><summary></summary><div id="past-list"></div></details>
+          <details id="free-notes" class="section" hidden><summary>Notes de la fiche Markdown</summary><p></p></details>
+          <details id="projects" hidden>
+            <summary>Projets liés</summary>
+            <div id="linked"></div>
+            <label id="attach" hidden>Associer un projet existant
+              <select id="project-picker"></select>
+            </label>
+            <a class="btn petit" id="create-project" target="_blank" rel="noopener" hidden>Créer un projet ↗</a>
+            <p id="project-info" role="status"></p>
+          </details>
+          <details id="history"><summary>Historique</summary><ol id="events"></ol></details>
+        </div>
+        <fieldset id="payments">
+          <details id="billing" class="section">
+            <summary>Facturation</summary>
+            <p class="hint">Suis les règlements ici. Émets tes factures dans ton logiciel habituel.</p>
+            <div id="bills"></div>
+            <button type="button" id="new-bill" class="btn petit">+ Ajouter une facture</button>
+          </details>
+        </fieldset>
+        <p id="warning" role="alert" hidden></p>
+      </div>
+      <footer><button type="button" class="btn" id="archive">Archiver</button>
+      <button class="btn primaire" id="save">Enregistrer</button></footer>
+    </form>
+  </dialog>
+  <div role="status" id="toast"></div>
+</main>
+<script src="sauvegardes.js"></script>
+<script src="projets.js"></script>
+<template id="bill-template">
+  <details class="bill">
+    <summary></summary>
+    <div class="grid">
+      <label>État<select data-b="sent"><option value="no">À facturer</option><option value="yes">Facture envoyée</option></select></label>
+      <label>Montant (€)<input data-b="total" inputmode="decimal" maxlength="16"></label>
+      <label>Référence<input data-b="ref" maxlength="80" placeholder="Ex. FA-2026-01"></label>
+      <label>Affaire<input data-b="deal" maxlength="250"></label>
+      <label data-sent>Échéance<input data-b="due" type="date" min="1900-01-01" max="9999-12-31"></label>
+      <label data-sent>Déjà reçu (€)<input data-b="paid" inputmode="decimal" maxlength="16" placeholder="0"></label>
+      <label data-sent>Prochain rappel<input data-b="reminder" type="date" min="1900-01-01" max="9999-12-31"></label>
+      <label>PDF dans l’AIOS<select data-b="pdf"></select></label>
+    </div>
+    <div class="bill-tools"><span class="pdf-link"></span><button type="button" data-settle class="btn petit">Tout reçu</button><button type="button" data-remove class="btn petit">Retirer cette ligne</button></div>
+  </details>
+</template>
+<script src="facturation.js"></script>
+<script src="affaires.js"></script>
+<script src="clients.js"></script>
+</body></html>
