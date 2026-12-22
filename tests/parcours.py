@@ -39,7 +39,7 @@ def ports():
 
 
 @contextmanager
-def interface(root, port):
+def interface(root, port, *, initial=False):
     url = f'http://127.0.0.1:{port}'
     opener = build_opener(ProxyHandler({}))
 
@@ -65,6 +65,9 @@ def interface(root, port):
             else:
                 raise TimeoutError('Interface')
             assert Path(health['kit']) == root / 'plugins/interface'
+            if initial:
+                yield api
+                return
             with opener.open(url + '/plugins/clients/', timeout=10) as res:
                 assert b'Clients ' + (root / 'plugins/clients/VERSION').read_bytes().strip() in res.read().replace(' · '.encode(), b' ')
             ids = {s['id'] for s in api('/local/competences')['skills']}
@@ -112,13 +115,17 @@ def test(tmp, catalogue):
     run(root, *PY, 'systeme/scripts/verifier.py')
     print('AIOS et Interface OK', run(root, 'git', 'rev-parse', '--short', 'HEAD').strip())
 
+    # Interface crée six fichiers locaux au premier démarrage, avant Clients.
+    with interface(root, port, initial=True) as api:
+        assert 'suivi-client' not in {s['id'] for s in api('/local/competences')['skills']}
     base = fingerprint(root)
 
     def install(action, *args, source=PLUGIN, fail=False):
         result = run(root, *PY, '-I', source / 'installer.py', action, '--root', root, *args, fail=fail)
         if not fail:
             print(result.strip())
-        assert fingerprint(root) == base, 'Modification du socle ou du code Interface'
+        actual = fingerprint(root)
+        assert actual == base, [str(k) for k in set(actual) | set(base) if actual.get(k) != base.get(k)]
         return result
 
     def snapshot(out):
