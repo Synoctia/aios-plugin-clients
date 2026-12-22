@@ -65,7 +65,7 @@ def interface(root, port):
                 raise TimeoutError('Interface')
             assert Path(health['kit']) == root / 'plugins/interface'
             with opener.open(url + '/plugins/clients/', timeout=10) as res:
-                assert b'Clients' in res.read()
+                assert b'Clients ' + (root / 'plugins/clients/VERSION').read_bytes().strip() in res.read().replace(' · '.encode(), b' ')
             ids = {s['id'] for s in api('/local/competences')['skills']}
             assert {'creer-client', 'suivi-client'} <= ids
             yield api
