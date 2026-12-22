@@ -53,7 +53,7 @@ function repository(root,check,validate,normal,domain='clients'){
   }
   function index(){
     if(!exists(path.join(root,'systeme/scripts/index.py')))return;
-    execFileSync(process.platform==='win32'?'python.exe':'python3',['-I','-X','utf8','-B','systeme/scripts/index.py'],{cwd:root,windowsHide:true,timeout:10000,stdio:'pipe'});
+    execFileSync(process.platform==='win32'?'python.exe':'python3',['-E','-s','-X','utf8','-B','systeme/scripts/index.py'],{cwd:root,windowsHide:true,timeout:10000,stdio:'pipe'});
   }
   function save(before,rows,replace=false,initial=false){
     validate(rows);

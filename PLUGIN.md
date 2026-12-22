@@ -10,7 +10,7 @@ icone: <circle cx="7" cy="6" r="3"/><path d="M1 17v-2a6 4 0 0 1 12 0v2M14 3a3 3 
 
 ## Brancher
 
-Travaille avec le compte propriétaire, dans un AIOS sauvegardé, sans élévation. Vérifie le contrat 1, Interface 1.2.1 configurée, Git, Python 3.10+ et Node 18+. Sous Windows, utilise un dossier local NTFS. Le compte qui exécute Interface doit pouvoir appeler `python.exe` sous Windows ou `python3` sous Linux.
+Travaille avec le compte propriétaire, dans un AIOS sauvegardé, sans élévation. Vérifie le contrat 1, Interface 1.2.1 configurée, Git, Python 3.10+ et Node 18+. Sous Windows, utilise un dossier local NTFS. Sur un AIOS fraîchement cloné, vérifie les jonctions .agents/skills et .claude/skills avec le vérificateur du socle. Si Git a créé les fichiers texte « ../skills », lance `bash systeme/scripts/liens.sh` dans Git Bash avant de continuer. Le compte qui exécute Interface doit pouvoir appeler `python.exe` sous Windows ou `python3` sous Linux.
 
 Depuis la racine de l’AIOS, clone la version choisie dans un dossier temporaire. Si le catalogue vient de télécharger exactement cette version, utilise son `plugins/clients/installer.py` pour la première activation.
 

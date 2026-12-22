@@ -210,7 +210,8 @@ def installer(root,args,stack):
     previous=None
     if exists:
         ver,files=paquet(plugin)
-        exiger(inventaire(plugin)==set(files),'Le dossier Clients contient des fichiers non gérés.')
+        extra=inventaire(plugin)-set(files)
+        exiger(not extra or (not active and extra <= {'.gitignore','.gitattributes'}),'Le dossier Clients contient des fichiers non gérés.')
         if active:
             exiger(active['version']==ver and active['signature']==hashage(files['empreintes.json']),
                    'Version installée incohérente. Conserve une sauvegarde et vérifie les sources.')
