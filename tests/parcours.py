@@ -15,7 +15,7 @@ import traceback
 from urllib.request import build_opener, ProxyHandler, Request
 
 PLUGIN = Path(__file__).resolve().parents[1]
-RC = '720841526c030b870bc4ffdea1f52eaaebd6e51e'
+RC = '4e758ef9783cf6f3b5fa013b35f5457a1aa646de'
 WIN = os.name == 'nt'
 ENV = dict(os.environ, PYTHONUTF8='1', GIT_TERMINAL_PROMPT='0')
 ENV.pop('PORT', None)
@@ -133,7 +133,7 @@ def test(tmp, catalogue):
         run(tmp, 'git', 'clone', '-q', 'https://github.com/Synoctia/aios-plugin-clients.git', old)
         run(old, 'git', 'checkout', '-q', RC)
         install('installer', *opts, source=old)
-        check('0.1.0-rc.2')
+        check('0.1.0-rc.3')
     with interface(root, port) as api:
         assert api()['rows'] == []
         assert 'Interface' in install('retirer', fail=True)
@@ -165,7 +165,7 @@ def test(tmp, catalogue):
         print('Suivi, restauration JSON et annulation OK')
     if not catalogue:
         install('restaurer', '--sauvegarde', ref)
-        check('0.1.0-rc.2')
+        check('0.1.0-rc.3')
         with interface(root, port) as api:
             assert api()['rows'] == after['rows']
         install('maj')
