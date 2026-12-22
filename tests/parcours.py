@@ -91,6 +91,12 @@ def fingerprint(root):
     for folder in ('systeme/scripts', 'plugins/interface', 'skills'):
         for file in (root / folder).rglob('*'):
             rel = file.relative_to(root)
+            # Données produites par refresh/*.mjs à chaque actualisation.
+            if folder == 'plugins/interface' and file.relative_to(root / folder).as_posix() in {
+                'assets/home-orb-mini.js', 'brain/_icons.js', 'brain/snapshot-expansions.js',
+                'brain/snapshot.js', 'data/arms-usage.js', 'data/snapshot.js',
+            }:
+                continue
             if rel.parts[0] == 'skills' and (rel.parts[1] in ('creer-client', 'suivi-client') or rel.name == '_index.md'):
                 continue
             if '__pycache__' not in rel.parts and file.is_file() and (folder != 'plugins/interface' or file.suffix in ('.js', '.cjs', '.mjs', '.css', '.py')):
