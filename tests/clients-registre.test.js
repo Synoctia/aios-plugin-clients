@@ -11,7 +11,7 @@ const examples=require('./exemples');
 const cli=require(path.join(src,'skills/creer-client/scripts/client'));
 const ok=async()=>{};
 function setup(t){
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'azur-crm-test-'));
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clients-test-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   fs.mkdirSync(path.join(root,'.git'));
   const db=store(root,examples);
@@ -38,7 +38,7 @@ test('conflit de révision, restauration et conservation après retrait du code'
   const first=db.list();
   const copy={format:'clients-v1',rows:first.rows};
   const item=structuredClone(first.rows[1]);
-  item.phone='0100000000';
+  item.phone='0000000001';
   item.events.unshift({when:'2026-12-22',text:'Fiche modifiée'});
   const data={item,epoch:first.epoch};
   await db.commit(structuredClone(data),ok);
@@ -70,14 +70,14 @@ test('une écriture concurrente pendant le contrôle du lien ne peut pas écrase
 });
 test('fichier invalide ou lien physique refusé avant écriture',t=>{
   const {db,root}=setup(t);
-  const target=path.join(root,'domaines/clients/atelier-martin/atelier-martin.md');
+  const target=path.join(root,'domaines/clients/client-fictif-alpha/client-fictif-alpha.md');
   fs.renameSync(target,target+'.ref');
   fs.linkSync(target+'.ref',target);
   assert.throws(()=>db.list(),/invalide/);
 });
 
 test('migration unique, registre v1 hors service, édition Markdown et historique lisible',async t=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'azur-crm-test-'));
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clients-test-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const legacy=path.join(root,'.git/clients/registre.json');
   fs.mkdirSync(path.dirname(legacy),{recursive:true});
@@ -90,7 +90,7 @@ test('migration unique, registre v1 hors service, édition Markdown et historiqu
   fs.writeFileSync(legacy,'ancien registre inutilisable');
   db.init();
   assert.deepEqual(db.list(),first);
-  const target=path.join(root,'domaines/clients/atelier-martin/atelier-martin.md');
+  const target=path.join(root,'domaines/clients/client-fictif-alpha/client-fictif-alpha.md');
   fs.appendFileSync(target,'\n## Note de test\nRendez-vous à reconfirmer.\n');
   const item=first.rows.find(c=>c.id==='demo-0');
   item.events.unshift({when:'2026-12-22',text:'Renommage'});
@@ -109,7 +109,7 @@ test('reprise v1 et retour arrière fidèle avec factures, historique, chemins e
   const {db}=setup(t);
   const state=db.list(), item=state.rows[0];
   item.bills=[{deal:'Site | printemps',sent:true,total:150030,paid:95025,ref:'F1',due:'2026-12-23',reminder:'2026-12-25',pdf:'domaines/clients/avis.pdf'}];
-  item.projects=[{slug:'site',title:'Site | Azur',stamp:'1:2:3'}];
+  item.projects=[{slug:'site',title:'Site | Exemple',stamp:'1:2:3'}];
   item.events.unshift({when:'2026-12-22',text:'Ajout facture'});
   await db.commit({item,epoch:state.epoch},ok);
   const current=db.list();
@@ -136,12 +136,12 @@ test('facture incohérente, double référence, chemin et montants invalides ref
 test('une panne durant la restauration multi-fiches restitue la version précédente',t=>{
   const {db}=setup(t);
   const before=db.list(),backup={format:'clients-v2',rows:structuredClone(before.rows)};
-  backup.rows.forEach(c=>c.phone='0123456789');
+  backup.rows.forEach(c=>c.phone='0000000002');
   const rename=fs.renameSync;
   let once=true;
   try{
     fs.renameSync=(a,b)=>{
-      if(once&&b.endsWith('cabinet-durand.md')){once=false;throw Error('Panne simulée');}
+      if(once&&b.endsWith('client-fictif-delta.md')){once=false;throw Error('Panne simulée');}
       return rename(a,b);
     };
     assert.throws(()=>db.restore({base:before.base,backup,confirm:true}),/Panne simulée/);
@@ -154,8 +154,8 @@ function suivi(t){
   const {db}=setup(t);
   const {base,rows}=db.list();
   const c=rows.find(r=>r.id==='demo-3');
-  const bill={deal:'Conseil',sent:true,total:120000,paid:30000,ref:'LAB-002',due:'2026-01-05',reminder:'2026-01-11',pdf:''};
-  c.bills=[bill,{...bill,ref:'LAB-001',paid:120000,reminder:''},
+  const bill={deal:'Conseil',sent:true,total:120000,paid:30000,ref:'TEST-002',due:'2026-01-05',reminder:'2026-01-11',pdf:''};
+  c.bills=[bill,{...bill,ref:'TEST-001',paid:120000,reminder:''},
     {...bill,ref:'',paid:0,sent:false,reminder:'',due:''}];
   c.notes='Conserver mes notes.\n';
   c.projects=[{slug:'suivi',title:'Suivi',stamp:'repère'}];
@@ -168,13 +168,13 @@ function suivi(t){
 test('suivi en lecture seule, recherche, devis et période de relance',async t=>{
   const {db,call}=suivi(t),before=db.list();
   const read=async q=>(await call('lire',q)).resultats;
-  assert.equal((await read({recherche:'lea'}))[0].nom,'Studio Léa');
-  assert.equal((await read({recherche:'LAB-002'}))[0].factures[0].solde,'900.00');
+  assert.equal((await read({recherche:'cedre'}))[0].nom,'Client fictif Cèdre');
+  assert.equal((await read({recherche:'TEST-002'}))[0].factures[0].solde,'900.00');
   assert.equal((await read({vue:'devis'})).length,3);
-  assert.equal((await read({vue:'relances',recherche:'Durand',au:'2026-01-10'})).length,0);
-  const due=await read({vue:'relances',recherche:'Durand',du:'2026-01-11',au:'2026-01-11'});
-  assert.deepEqual(due.map(r=>r.reference),['LAB-002']);
-  assert.equal((await read({recherche:'Rivage'}))[0].archive,true);
+  assert.equal((await read({vue:'relances',recherche:'Delta',au:'2026-01-10'})).length,0);
+  const due=await read({vue:'relances',recherche:'Delta',du:'2026-01-11',au:'2026-01-11'});
+  assert.deepEqual(due.map(r=>r.reference),['TEST-002']);
+  assert.equal((await read({recherche:'Écho'}))[0].archive,true);
   await assert.rejects(read({vue:'relances',au:'2026-02-29'}));
   await assert.rejects(call('apercu',{id:'demo-4',note:'Essai'}));
   assert.deepEqual(db.list(),before);
@@ -198,7 +198,7 @@ test('suivi du devis, suppression annoncée des rappels, conservation de l’his
 });
 test('versement partiel, rejet du rejeu et règlement final',async t=>{
   const {call,client}=suivi(t),id='demo-3',before=client(id);
-  const q={id,facture:'LAB-002',versement:'100,05'};
+  const q={id,facture:'TEST-002',versement:'100,05'};
   const a=await call('apercu',q);
   assert.equal(a.modifications[0].apres.solde,'799.95');
   await call('appliquer',q,a.empreinte);
@@ -215,21 +215,21 @@ test('versement partiel, rejet du rejeu et règlement final',async t=>{
   assert.deepEqual(c.projects,before.projects);
   assert.equal(c.notes,before.notes);
   assert.equal(c.amount,before.amount);
-  assert.equal((await call('lire',{vue:'relances',recherche:'Durand'})).resultats.length,0);
+  assert.equal((await call('lire',{vue:'relances',recherche:'Delta'})).resultats.length,0);
 });
 test('incohérences et tentatives hors périmètre sans effet',async t=>{
   const {db,call}=suivi(t),before=db.list();
-  for(const delta of [{versement:1},{versement:-1,facture:'LAB-002'},{versement:1,facture:'LAB-001'},
-    {versement:901,facture:'LAB-002'},{facture:'absente',versement:1},{facture:'LAB-002',versement:0.111},
-    {rappel:'2026-01-05',facture:'LAB-002'},{note:''},{archived:true},{projects:[]},{date:'2026-01-01'}])
+  for(const delta of [{versement:1},{versement:-1,facture:'TEST-002'},{versement:1,facture:'TEST-001'},
+    {versement:901,facture:'TEST-002'},{facture:'absente',versement:1},{facture:'TEST-002',versement:0.111},
+    {rappel:'2026-01-05',facture:'TEST-002'},{note:''},{archived:true},{projects:[]},{date:'2026-01-01'}])
     await assert.rejects(call('apercu',{id:'demo-3',...delta}));
-  await assert.rejects(call('apercu',{nom:'Martin',note:'Échange'}));
+  await assert.rejects(call('apercu',{nom:'Alpha',note:'Échange'}));
   assert.deepEqual(db.list(),before);
 });
 test('rappel, coordonnées, concurrence et échange seul',async t=>{
   const {call,client}=suivi(t),id='demo-1';
-  const q={id,action:'Appeler',date:'2027-01-31',email:'jules@example.org'};
-  const b={id:'demo-3',facture:'LAB-002',rappel:'2027-02-01'};
+  const q={id,action:'Appeler',date:'2027-01-31',email:'contact-b@example.invalid'};
+  const b={id:'demo-3',facture:'TEST-002',rappel:'2027-02-01'};
   const first=await call('apercu',q);
   await call('appliquer',b,(await call('apercu',b)).empreinte);
   assert.equal(client(b.id).bills[0].reminder,b.rappel);
@@ -252,14 +252,14 @@ test('facturation en lecture seule, filtres, cumul reçu et rappel reporté',asy
     assert.equal((await read({filtre})).resultats.length,n);
   }
   assert.equal((await read({filtre:'toutes'})).totaux.recu,'1500.00');
-  assert.equal((await read({filtre:'payees'})).resultats[0].reference,'LAB-001');
-  assert.equal((await read({recherche:'Durand lab-002'})).resultats[0].solde,'900.00');
-  assert.equal((await read({recherche:'LAB-001'})).resultats.length,0);
+  assert.equal((await read({filtre:'payees'})).resultats[0].reference,'TEST-001');
+  assert.equal((await read({recherche:'Delta test-002'})).resultats[0].solde,'900.00');
+  assert.equal((await read({recherche:'TEST-001'})).resultats.length,0);
   assert.equal((await read({id:'demo-1'})).resultats.length,0);
   await assert.rejects(read({filtre:'inconnu'}));
   await assert.rejects(call('lire',{vue:'clients',filtre:'payees'}));
   assert.deepEqual(db.list(),before);
-  const q={id:'demo-3',facture:'LAB-002',rappel:'2099-12-01'};
+  const q={id:'demo-3',facture:'TEST-002',rappel:'2099-12-01'};
   await call('appliquer',q,(await call('apercu',q)).empreinte);
   assert.equal((await read({filtre:'en-retard'})).resultats[0].rappel,q.rappel);
   assert.equal((await call('lire',{vue:'relances',id:q.id})).resultats.length,0);
