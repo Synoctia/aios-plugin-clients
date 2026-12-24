@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 // L’Interface recharge routes.js lors d’un changement du plugin.
 for(const id of ['./registre','./fiches','./markdown'])delete require.cache[require.resolve(id)];
-const {store,check,slug,validId}=require('./registre');
+const {store,check,slug,validId,pdf}=require('./registre');
 const config=require('./config');
 
 function stamp(root,id){
@@ -17,7 +17,7 @@ function stamp(root,id){
 function routes(ctx){
   const root=ctx.racine;
   check(ctx.dossier===__dirname&&path.join(root,'plugins','clients')===__dirname,'Instance incorrecte.');
-  const {port,domain}=config(root);
+  const {port,domain,version}=config(root);
   const db=store(root,undefined,domain);
   function handler(method,action){
     return async(q,{req})=>{
@@ -74,8 +74,13 @@ function routes(ctx){
     return db.commit({item:c,epoch:q.epoch},verify(req));
   }
   const get=Object.create(null),post=Object.create(null);
-  get['']=handler('GET',()=>db.list());
+  get['']=handler('GET',()=>({...db.list(),version}));
   get.resume=handler('GET',summary);
+  get.pdfs=handler('GET',()=>{
+    const {files,error}=ctx.outils.fichiers();
+    check(!error&&Array.isArray(files),'Liste des PDF indisponible.',503);
+    return {paths:files.map(f=>f.p).filter(p=>p&&pdf(p)).sort()};
+  });
   get.reperes=handler('GET',()=>{
     const ids=fs.readdirSync(path.join(root,'projets')).filter(f=>f.endsWith('.md')).map(f=>f.slice(0,-3)).filter(slug);
     return Object.fromEntries(ids.map(id=>[id,stamp(root,id)]));

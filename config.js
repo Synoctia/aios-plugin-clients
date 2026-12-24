@@ -13,5 +13,5 @@ module.exports=root=>{
     !Number.isInteger(port)||port<1024||port>65535||
     version!==fs.readFileSync(path.join(__dirname,'VERSION'),'utf8').trim())
     throw Error('Vérifie l’activation de Clients.');
-  return {domain,port};
+  return {domain,port,version};
 };

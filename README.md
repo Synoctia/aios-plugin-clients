@@ -2,9 +2,9 @@
 
 Un suivi commercial pour les indépendants dans [SMART AIOS](https://github.com/thomrichard/aios-V2). Retrouve qui relancer, les devis en attente et les montants à encaisser. Les fiches restent en Markdown dans ton AIOS.
 
-### [Nouveautés de la version 0.2.0](CHANGELOG.md)
+### [Nouveautés de la version 0.2.1](CHANGELOG.md)
 
-Depuis une fiche client, ouvre **Projets liés** pour créer un projet dans [Projets+ 0.22.0](https://github.com/Synoctia/aios-plugin-projet-plus) ou plus récent. Le client et le domaine sont présélectionnés.
+Tu peux à nouveau choisir les PDF de tes devis et factures avec Interface 1.3.0. Les liens déjà enregistrés restent valables.
 
 ## Installation par ton agent
 
@@ -23,7 +23,7 @@ Le fichier `plugins/catalogue.json` indique à l’agent où télécharger les p
   "description": "Suivre les clients, les devis et les règlements.",
   "poids": "50 Ko",
   "depot": "Synoctia/aios-plugin-clients",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "signes": [],
   "requiert": ["interface"]
 }

@@ -18,7 +18,7 @@ Sous Linux avec Bash
 
 ```bash
 travail="$(mktemp -d)"
-git clone --branch v0.2.0 --depth 1 https://github.com/Synoctia/aios-plugin-clients.git "$travail/clients"
+git clone --branch v0.2.1 --depth 1 https://github.com/Synoctia/aios-plugin-clients.git "$travail/clients"
 outil="$travail/clients/installer.py"
 python3 -I -B "$outil" diagnostic --root .
 ```
@@ -27,7 +27,7 @@ Sous Windows avec PowerShell
 
 ```powershell
 $travail = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
-git clone --branch v0.2.0 --depth 1 https://github.com/Synoctia/aios-plugin-clients.git "$travail"
+git clone --branch v0.2.1 --depth 1 https://github.com/Synoctia/aios-plugin-clients.git "$travail"
 $outil = Join-Path $travail "installer.py"
 python -I -B "$outil" diagnostic --root .
 ```

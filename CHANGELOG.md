@@ -1,5 +1,10 @@
 # Historique de Clients
 
+## 0.2.1
+
+- La version active s’affiche à côté du titre Clients, comme dans Projets+.
+- Les PDF des devis et des factures sont de nouveau disponibles avec Interface 1.3.0. Les liens existants sont conservés et Interface 1.2.1 reste compatible.
+
 ## 0.2.0 · 24 décembre 2026
 
 - Prise en charge d’Interface 1.2.1 et 1.3.0.

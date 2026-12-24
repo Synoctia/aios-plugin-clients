@@ -4,6 +4,8 @@
 #main svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .top,.tools,h1,.search,.intro,.numbers,nav,nav button,.company,.stage,.info,form header,form footer,.shortcuts{display:flex;align-items:center;gap:10px}
 .top,.intro,.info,form header,form footer{justify-content:space-between}
+.plugin-title{display:flex;align-items:center;gap:8px}
+#plugin-version{font:500 11px/1.4 var(--mono);color:var(--texte-doux)}
 #main h1 svg{color:var(--accent);width:25px;height:25px}
 .tools .search{background:var(--noeud);border:1px solid var(--bord-fort);border-radius:8px;color:var(--texte-pale);height:40px;padding-inline:12px}
 .search:focus-within{outline:2px solid var(--accent)}

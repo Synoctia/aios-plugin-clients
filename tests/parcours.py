@@ -1,5 +1,6 @@
 """Recette en ligne dans un AIOS jetable. Après publication, ajouter --catalogue."""
 from contextlib import contextmanager
+import argparse
 import hashlib
 import json
 import os
@@ -17,7 +18,6 @@ import traceback
 from urllib.request import build_opener, ProxyHandler, Request
 
 PLUGIN = Path(__file__).resolve().parents[1]
-PREVIOUS = 'v0.1.0'
 SKILLS = ('creer-client', 'suivi-client')
 WIN = os.name == 'nt'
 ENV = dict(os.environ, PYTHONUTF8='1', GIT_TERMINAL_PROMPT='0')
@@ -71,7 +71,12 @@ def interface(root, port, *, initial=False):
                 yield api
                 return
             with opener.open(url + '/plugins/clients/', timeout=10) as res:
-                assert b'Clients ' + (root / 'plugins/clients/VERSION').read_bytes().strip() in res.read().replace(' · '.encode(), b' ')
+                version = (root / 'plugins/clients/VERSION').read_text().strip()
+                html = res.read().decode()
+                if version in ('0.1.0', '0.2.0'):
+                    assert 'Clients · ' + version in html
+                else:
+                    assert 'id="plugin-version"' in html and api()['version'] == version
             ids = {s['id'] for s in api('/local/competences')['skills']}
             # Interface 1.2.1 peut ignorer les liens de dossiers dans son onglet Skills.
             print('Skills visibles dans Interface', sorted(ids.intersection(SKILLS)))
@@ -109,7 +114,48 @@ def fingerprint(root):
     return result
 
 
-def test(tmp, catalogue):
+def test_pdfs(root, port, api):
+    from playwright.sync_api import expect, sync_playwright
+    url = f'http://127.0.0.1:{port}'
+    quote = 'domaines/operations/Devis été.PDF'
+    bill = 'outbox/Facture 01.pdf'
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        page.set_default_timeout(8000)
+        for path in (quote, bill):
+            page.set_content('<p>' + path + '</p>')
+            page.pdf(path=str(root / path))
+        page.goto(url + '/plugins/clients/')
+        expect(page.locator('.plugin-title #plugin-version')).to_have_text(
+            'v' + (root / 'plugins/clients/VERSION').read_text().strip())
+        name = api()['rows'][0]['name']
+        page.get_by_text(name, exact=True).first.click()
+        page.click('#quote summary')
+        page.select_option('select[name=pdf]', quote)
+        page.click('#billing > summary')
+        page.click('#new-bill')
+        page.fill('[data-b=total]', '120')
+        page.select_option('[data-b=pdf]', bill)
+        for selector, path in [('#quote-link a', quote), ('.pdf-link a', bill)]:
+            link = page.locator(selector).get_attribute('href')
+            response = page.request.get(url + link)
+            assert response.ok and response.headers['content-type'] == 'application/pdf'
+            assert response.body() == (root / path).read_bytes()
+        page.click('#save')
+        expect(page.locator('#detail')).not_to_be_visible()
+        saved = api()['rows'][0]
+        assert saved['pdf'] == quote and saved['bills'][0]['pdf'] == bill
+        (root / quote).rename(root / 'domaines/operations/nouveau.pdf')
+        page.reload()
+        page.get_by_text(name, exact=True).first.click()
+        expect(page.locator('select[name=pdf] option:checked')).to_have_text('À vérifier · ' + quote)
+        expect(page.locator('[data-b=pdf]')).to_have_value(bill)
+        browser.close()
+    print('Devis et facture sélectionnés, ouverts et enregistrés. Lien manquant conservé.')
+
+
+def test(tmp, catalogue, previous, browser):
     root, old = tmp / 'aios', tmp / 'rc'
     run(tmp, 'git', 'clone', '-q', 'https://github.com/thomrichard/aios-V2.git', root)
     if WIN:
@@ -120,7 +166,7 @@ def test(tmp, catalogue):
     config = dict(json.loads(cfg.read_bytes()), port=port, brainPort=brain)
     cfg.write_text(json.dumps(config), encoding='utf8')
     plugins = (*PY, 'systeme/scripts/plugins.py')
-    if catalogue:
+    if catalogue or previous != '0.1.0':
         run(root, *plugins, 'telecharger', 'interface')
     else:
         # Le plugin 0.1.0 exige la version d’Interface de sa publication.
@@ -177,7 +223,7 @@ def test(tmp, catalogue):
     opts = ('--domaine', 'operations')
     install('diagnostic', *opts)
     install('installer', '--domaine', 'inexistant', fail=True)
-    legacy = not catalogue
+    legacy = not catalogue and previous == '0.1.0'
     if catalogue:
         file = root / 'plugins/catalogue.json'
         cat = json.loads(file.read_bytes())
@@ -189,9 +235,9 @@ def test(tmp, catalogue):
         check((PLUGIN / 'VERSION').read_text().strip() + ' ')
     else:
         run(tmp, 'git', 'clone', '-q', 'https://github.com/Synoctia/aios-plugin-clients.git', old)
-        run(old, 'git', 'checkout', '-q', PREVIOUS)
+        run(old, 'git', 'checkout', '-q', 'v' + previous)
         install('installer', *opts, source=old)
-        check('0.1.0 ')
+        check(previous + ' ')
     with interface(root, port) as api:
         assert api()['rows'] == []
         assert 'Interface' in install('retirer', fail=True)
@@ -209,7 +255,8 @@ def test(tmp, catalogue):
         guide = root / 'skills/suivi-client/SKILL.md'
         initial = guide.read_bytes()
         guide.write_bytes(initial + b'local')
-        assert 'modifiée localement' in install('maj', fail=True)
+        reason = 'modifiée localement' if legacy else 'Fichier modifié'
+        assert reason in install('maj', fail=True)
         assert guide.read_bytes() == initial + b'local'
         guide.write_bytes(initial)
         # Provoquer une erreur après remplacement sans toucher aux scripts du socle.
@@ -224,7 +271,7 @@ tool['main']()
 '''
         failure = run(root, *PY, '-I', '-c', test_rollback, PLUGIN/'installer.py', 'maj', '--root',root,fail=True)
         assert 'Indexation interrompue pour le test' in failure, failure
-        check('0.1.0 ')
+        check(previous + ' ')
         assert guide.read_bytes() == initial and feedback.read_bytes() == b'Retour local'
         print('Ancien guide modifié protégé et retour arrière sur erreur OK')
         ref = snapshot(install('maj'))
@@ -247,6 +294,17 @@ tool['main']()
     with interface(root, port) as api:
         assert skill(create, client, 'apercu')['doublon']
         assert api()['rows'] == before
+        with tempfile.TemporaryDirectory(dir=root / 'domaines') as folder:
+            doc = Path(folder) / 'Devis été.PDF'
+            doc.write_bytes(b'%PDF-1.4')
+            (Path(folder) / 'memo.pdf.txt').touch()
+            (Path(folder) / '.interne.pdf').touch()
+            if not WIN:
+                (Path(folder) / 'lien.pdf').symlink_to(doc)
+            paths = api('/local/clients/pdfs')['paths']
+            assert [v for v in paths if Path(folder).name in v] == [doc.relative_to(root).as_posix()]
+        assert doc.relative_to(root).as_posix() not in api('/local/clients/pdfs')['paths']
+        print('Sélection des PDF disponibles OK')
         update = dict(id=before[0]['id'], etape='Devis accepté', note='Accord reçu')
         key = skill(follow, update, 'apercu')['empreinte']
         skill(follow, update, 'appliquer', key)
@@ -262,10 +320,10 @@ tool['main']()
         print('Suivi, restauration JSON et annulation OK')
     if not catalogue:
         install('restaurer', '--sauvegarde', ref)
-        legacy = True
-        check('0.1.0 ')
+        legacy = previous == '0.1.0'
+        check(previous + ' ')
         assert feedback.read_bytes() == b'Retour local'
-        assert '0.1.0 ' in install('verifier')
+        assert previous + ' ' in install('verifier')
         with interface(root, port) as api:
             assert api()['rows'] == after['rows']
         install('maj')
@@ -281,6 +339,8 @@ tool['main']()
     check((PLUGIN / 'VERSION').read_text().strip() + ' ')
     with interface(root, port) as api:
         assert api()['rows'] == after['rows']
+        if browser:
+            test_pdfs(root, port, api)
     assert feedback.read_bytes() == b'Retour local'
     assert fingerprint(root) == base
     print('Socle et code Interface inchangés')
@@ -291,9 +351,15 @@ if __name__ == '__main__':
     try:
         if not __debug__:
             raise RuntimeError('Lancer sans optimisation Python')
+        parser = argparse.ArgumentParser(description=__doc__)
+        mode = parser.add_mutually_exclusive_group()
+        mode.add_argument('--catalogue', action='store_true', help='Installation du tag publié via le catalogue')
+        mode.add_argument('--depuis', choices=['0.1.0', '0.2.0'], default='0.2.0', help='Version à mettre à jour puis à restaurer')
+        parser.add_argument('--navigateur', action='store_true', help='Vérifier les PDF avec Playwright et Chromium')
+        args = parser.parse_args()
         print(run(PLUGIN, 'node', 'tests/clients-registre.test.js')[-300:])
         with tempfile.TemporaryDirectory(prefix='crm-') as name:
-            test(Path(name).resolve(), '--catalogue' in sys.argv)
+            test(Path(name).resolve(), args.catalogue, args.depuis, args.navigateur)
         print('Recette OK')
     except Exception:
         traceback.print_exc(file=sys.stdout)

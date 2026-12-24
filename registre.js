@@ -127,4 +127,4 @@ function store(root,seed=()=>[],domain='clients'){
   }
   return {list,restore,commit,init:()=>files.init(seed)};
 }
-module.exports={store,check,slug,validId,row,similar};
+module.exports={store,check,slug,validId,row,similar,pdf};

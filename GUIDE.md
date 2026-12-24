@@ -8,6 +8,10 @@
 
 Les trois indicateurs filtrent la liste. Une recherche affine la sélection. Le CSV exporte les lignes visibles. Le montant potentiel correspond aux affaires ouvertes, hors archives.
 
+## Associer un PDF
+
+Dans la fiche client, déplie **Devis** ou **Facturation**. Le champ **PDF dans l’AIOS** propose les PDF présents dans `domaines/`, `projets/` et `outbox/`. Seul le chemin est enregistré. Si tu déplaces un fichier, rouvre la fiche et sélectionne son nouvel emplacement.
+
 ## Avec un agent
 
 - `/creer-client` prépare une fiche et signale les doublons possibles.

@@ -20,8 +20,8 @@ function suiviCommercial({$,field,el,money,day,dateLabel,closed,dirty}){
     function update(){box.replaceChildren(...(select.value?[link(select.value)]:[]));}
     select.onchange=update;
     update();
-    pdfs??=fetch('/local/assets',{cache:'no-store'}).then(r=>r.json()).then(data=>
-      data.assets.filter(a=>a.k==='pdf'&&/^(domaines|outbox|projets)\//.test(a.p)).map(a=>a.p).sort()).catch(()=>null);
+    pdfs??=fetch('/local/clients/pdfs',{cache:'no-store'}).then(r=>r.ok?r.json():null)
+      .then(data=>Array.isArray(data?.paths)?data.paths:null).catch(()=>null);
     pdfs.then(paths=>{
       if(id!==session)return;
       for(const path of paths||[])if(path!==value)select.add(new Option(path,path));

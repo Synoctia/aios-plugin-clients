@@ -50,6 +50,9 @@ async function refresh(){
   try{
     const data=await api();
     if(id!==requestId)return;
+    const version=$('plugin-version');
+    version.textContent=data.version?'v'+data.version:'';
+    version.hidden=!data.version;
     state=data;
     clients=data.rows;
     $('error').hidden=true;
