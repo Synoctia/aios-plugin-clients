@@ -10,7 +10,7 @@ icone: <circle cx="7" cy="6" r="3"/><path d="M1 17v-2a6 4 0 0 1 12 0v2M14 3a3 3 
 
 ## Brancher
 
-Travaille avec le compte propriétaire, dans un AIOS sauvegardé, sans élévation. Vérifie le contrat 1, Interface 1.2.1 configurée, Git, Python 3.10+ et Node 18+. Sous Windows, utilise un dossier local NTFS. Sur un AIOS fraîchement cloné, vérifie les jonctions .agents/skills et .claude/skills avec le vérificateur du socle. Si Git a créé les fichiers texte « ../skills », lance `bash systeme/scripts/liens.sh` dans Git Bash avant de continuer. Le compte qui exécute Interface doit pouvoir appeler `python.exe` sous Windows ou `python3` sous Linux.
+Travaille avec le compte propriétaire, dans un AIOS sauvegardé, sans élévation. Vérifie le contrat 1, Interface 1.2.1 ou 1.3.0 configurée, Git, Python 3.10+ et Node 18+. Sous Windows, utilise un dossier local NTFS. Sur un AIOS fraîchement cloné, vérifie les jonctions .agents/skills et .claude/skills avec le vérificateur du socle. Si Git a créé les fichiers texte « ../skills », lance `bash systeme/scripts/liens.sh` dans Git Bash avant de continuer. Le compte qui exécute Interface doit pouvoir appeler `python.exe` sous Windows ou `python3` sous Linux.
 
 Depuis la racine de l’AIOS, clone la version choisie dans un dossier temporaire. Si le catalogue vient de télécharger exactement cette version, utilise son `plugins/clients/installer.py` pour la première activation.
 
@@ -50,6 +50,6 @@ Utilise le script du clone externe avec Interface arrêtée. Pour une mise à jo
 
 Avec le script externe et Interface arrêtée, lance `retirer --root .`. Pour retrouver la version sauvegardée, utilise `restaurer --root . --sauvegarde NOM`. Un retour à l’état précédant la première installation retire l’activation.
 
-Lors de la mise à jour depuis 0.1.0, les anciens guides copiés sont remplacés par ces liens uniquement si leur contenu est intact. Un guide modifié ou un lien inattendu interrompt la migration. Les fichiers `feedback.md` sont conservés. Pour restaurer un ancien paquet avec les liens, utilise le nouvel installateur.
+Lors de la mise à jour depuis 0.1.0, les anciens guides copiés sont remplacés par ces liens uniquement si leur contenu est intact. Un guide modifié ou un lien inattendu interrompt la migration. Les fichiers `feedback.md` sont conservés. En cas de restauration de la version 0.1.0, les guides redeviennent des copies pour rester compatibles avec son vérificateur.
 
 Les sauvegardes locales du code vivent dans `.git/clients/versions/`. Les fiches, la déclaration de leurs champs et le choix de domaine restent en place lors du retrait. Le retrait enlève les deux skills et conserve leurs éventuels retours. Le catalogue retrouve son entrée d’origine si elle existait. Sauvegarde séparément l’AIOS, les PDF et les projets. Voir le [guide](GUIDE.md).

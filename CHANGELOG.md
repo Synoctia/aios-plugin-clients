@@ -2,6 +2,7 @@
 
 ## 0.2.0 · 24 décembre 2026
 
+- Prise en charge d’Interface 1.2.1 et 1.3.0.
 - Depuis **Projets liés**, crée un projet avec Projets+ 0.22.0 ou plus récent. Le domaine proposé reste modifiable.
 - Si le client ou le projet change pendant la création, vérifie le lien avant de rattacher le projet existant.
 - Les skills de création et de suivi utilisent désormais des liens symboliques sous Linux et des jonctions NTFS sous Windows. La mise à jour conserve les retours locaux et signale les guides modifiés.

@@ -175,7 +175,7 @@ def decrire(root):
     direct(root/'systeme/scripts/index.py')
     exiger(lire(root/'systeme/contrat.json')['contrat']==1,'Contrat 1 requis.')
     kit=root/'plugins/interface'
-    exiger(direct(kit/'VERSION').read_text().strip()=='1.2.1','Interface 1.2.1 requise.')
+    exiger(direct(kit/'VERSION').read_text().strip() in ('1.2.1', '1.3.0'),'Interface 1.2.1 ou 1.3.0 requise.')
     exiger((kit/lire(kit/'config/workspace.json')['root']).resolve()==root,'Interface pointe vers un autre AIOS.')
     port=lire(root/'systeme/interface/os-config.json').get('port',50000)
     exiger(type(port) is int and 1024<=port<=65535,'Port hors limites.')
@@ -300,7 +300,7 @@ def installer(root,args,stack):
         return
     if args.action=='verifier':
         exiger(active and current and current['version']==ver and rendered==raw,'Installation incomplète.')
-        exiger(not legacy, 'Guides copiés détectés. Lance maj pour créer les liens.')
+        exiger(not legacy or ver=='0.1.0', 'Guides copiés détectés. Lance maj pour créer les liens.')
         print('Clients '+ver+' · '+domain+' · installation vérifiée')
         return
     with socket.socket() as sock:
@@ -352,9 +352,16 @@ def installer(root,args,stack):
                 target.parent.mkdir(parents=True,exist_ok=True)
                 target.write_bytes(data)
             paquet(stage)
+        # Le vérificateur de la 0.1.0 exige des dossiers contenant les guides.
+        copies = src is not None and src_version == '0.1.0'
         for skill,(_,notes) in skills.items():
             entry=Path(tmp)/skill
-            if src:
+            if copies:
+                entry.mkdir(mode=0o700)
+                (entry/'SKILL.md').write_bytes(src['skills/'+skill+'/SKILL.md'])
+                if notes is not None:
+                    (entry/'feedback.md').write_bytes(notes)
+            elif src:
                 if notes is not None:
                     (stage/'skills'/skill/'feedback.md').write_bytes(notes)
                 preparer_lien(entry,plugin/'skills'/skill)
@@ -391,7 +398,8 @@ def installer(root,args,stack):
                     move(Path(tmp)/skill,root/'skills'/skill)
             if src:
                 installed_skills=lire_skills(root,src,True)
-                exiger(all(kind=='lien' for kind,_ in installed_skills.values()), 'Lien de skill absent.')
+                expected='dossier' if copies else 'lien'
+                exiger(all(kind==expected for kind,_ in installed_skills.values()), 'Installation des skills incomplète.')
             ecrire(root/CAT,encoder(cat))
             for rel,data in indexer(root).items():
                 ecrire(root/rel,data)

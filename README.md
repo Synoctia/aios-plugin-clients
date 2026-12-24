@@ -10,7 +10,7 @@ Depuis une fiche client, ouvre **Projets liés** pour créer un projet dans [Pro
 
 > Installe le plugin Clients depuis https://github.com/Synoctia/aios-plugin-clients en suivant PLUGIN.md.
 
-L’installateur ajoute le plugin au catalogue et active les skills. Interface 1.2.1 est nécessaire. Projets+ est facultatif.
+L’installateur ajoute le plugin au catalogue et active les skills. Interface 1.2.1 ou 1.3.0 est nécessaire. Projets+ est facultatif.
 
 ## Référencement manuel
 

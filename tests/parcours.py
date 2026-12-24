@@ -120,7 +120,12 @@ def test(tmp, catalogue):
     config = dict(json.loads(cfg.read_bytes()), port=port, brainPort=brain)
     cfg.write_text(json.dumps(config), encoding='utf8')
     plugins = (*PY, 'systeme/scripts/plugins.py')
-    run(root, *plugins, 'telecharger', 'interface')
+    if catalogue:
+        run(root, *plugins, 'telecharger', 'interface')
+    else:
+        # Le plugin 0.1.0 exige la version d’Interface de sa publication.
+        run(root, *PY, '-c', "import runpy; p=runpy.run_path('systeme/scripts/plugins.py'); "
+            "p['poser'](p['catalogue']()['interface'], '1.2.1')")
     run(root, *PY, 'systeme/scripts/verifier.py')
     print('AIOS et Interface OK', run(root, 'git', 'rev-parse', '--short', 'HEAD').strip())
 
@@ -257,10 +262,15 @@ tool['main']()
         print('Suivi, restauration JSON et annulation OK')
     if not catalogue:
         install('restaurer', '--sauvegarde', ref)
+        legacy = True
         check('0.1.0 ')
+        assert feedback.read_bytes() == b'Retour local'
+        assert '0.1.0 ' in install('verifier')
         with interface(root, port) as api:
             assert api()['rows'] == after['rows']
         install('maj')
+        legacy = False
+        check((PLUGIN / 'VERSION').read_text().strip() + ' ')
     ref = snapshot(install('retirer'))
     assert not (root / 'plugins/clients').exists()
     assert not os.path.lexists(root / 'skills/creer-client')
