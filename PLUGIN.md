@@ -18,7 +18,7 @@ Sous Linux avec Bash
 
 ```bash
 travail="$(mktemp -d)"
-git clone --branch v0.1.0 --depth 1 https://github.com/Synoctia/aios-plugin-clients.git "$travail/clients"
+git clone --branch v0.2.0 --depth 1 https://github.com/Synoctia/aios-plugin-clients.git "$travail/clients"
 outil="$travail/clients/installer.py"
 python3 -I -B "$outil" diagnostic --root .
 ```
@@ -27,7 +27,7 @@ Sous Windows avec PowerShell
 
 ```powershell
 $travail = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
-git clone --branch v0.1.0 --depth 1 https://github.com/Synoctia/aios-plugin-clients.git "$travail"
+git clone --branch v0.2.0 --depth 1 https://github.com/Synoctia/aios-plugin-clients.git "$travail"
 $outil = Join-Path $travail "installer.py"
 python -I -B "$outil" diagnostic --root .
 ```
@@ -37,11 +37,11 @@ Pour la suite, remplace `python3` par `python` sous Windows. Arrête-toi si une 
 1. Utilise le domaine `clients` s’il existe. Sinon, propose les domaines existants et ajoute `--domaine NOM` à la commande d’installation. Ne déplace aucune fiche.
 2. Arrête Interface avec son gestionnaire habituel. Exécute `python3 -I -B "$outil" installer --root .` ou `maj` si Clients est actif. Note le nom de sauvegarde.
 3. Vérifie avec `python3 -I -B "$outil" verifier --root .`, `python3 systeme/scripts/plugins.py liste` et `python3 systeme/scripts/index.py --check`. Le catalogue doit contenir une seule entrée Clients.
-4. Redémarre Interface. Vérifie la liste dans Clients et les deux skills dans Système. Il peut falloir une nouvelle session d’agent.
+4. Redémarre Interface. Vérifie la liste dans Clients et les entrées de `creer-client` et `suivi-client` dans `skills/_index.md`. Interface 1.2.1 peut omettre les liens de dossiers dans Système → Skills. Il peut falloir une nouvelle session d’agent.
 
 ## Mettre à jour
 
-L’activation ajoute une entrée dans `plugins/catalogue.json` et déclare le type client et ses champs uniquement dans « Ce workspace » de `systeme/metadonnees.md`. Elle installe les deux guides de skills dans `skills/` et régénère leurs index. Le code des skills reste dans le plugin. Les scripts du socle et le code d’Interface restent intacts.
+L’activation ajoute une entrée dans `plugins/catalogue.json` et déclare le type client et ses champs uniquement dans « Ce workspace » de `systeme/metadonnees.md`. Les dossiers `skills/creer-client` et `skills/suivi-client` pointent chacun vers `plugins/clients/skills/<nom>` par un lien symbolique relatif sous Linux ou une jonction NTFS sous Windows. Les guides et les scripts restent ensemble dans le plugin. L’index est régénéré. Les scripts du socle et le code d’Interface restent intacts.
 
 
 Utilise le script du clone externe avec Interface arrêtée. Pour une mise à jour, clone le nouveau tag puis utilise `maj --root .`. Le téléchargement par le socle seul ne gère ni l’activation ni le retour arrière.
@@ -49,5 +49,7 @@ Utilise le script du clone externe avec Interface arrêtée. Pour une mise à jo
 ## Débrancher
 
 Avec le script externe et Interface arrêtée, lance `retirer --root .`. Pour retrouver la version sauvegardée, utilise `restaurer --root . --sauvegarde NOM`. Un retour à l’état précédant la première installation retire l’activation.
+
+Lors de la mise à jour depuis 0.1.0, les anciens guides copiés sont remplacés par ces liens uniquement si leur contenu est intact. Un guide modifié ou un lien inattendu interrompt la migration. Les fichiers `feedback.md` sont conservés. Pour restaurer un ancien paquet avec les liens, utilise le nouvel installateur.
 
 Les sauvegardes locales du code vivent dans `.git/clients/versions/`. Les fiches, la déclaration de leurs champs et le choix de domaine restent en place lors du retrait. Le retrait enlève les deux skills et conserve leurs éventuels retours. Le catalogue retrouve son entrée d’origine si elle existait. Sauvegarde séparément l’AIOS, les PDF et les projets. Voir le [guide](GUIDE.md).

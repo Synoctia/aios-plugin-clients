@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -88,6 +89,9 @@ def paquet(src):
         fichiers[rel] = data
     exiger({'installer.py','routes.js','PLUGIN.md','web/index.html','LICENSE','VERSION'} <= fichiers.keys()
            and b'name: clients' in fichiers['PLUGIN.md'].splitlines(), 'Paquet incomplet.')
+    for skill in SKILLS:
+        exiger(f'skills/{skill}/SKILL.md' in fichiers and f'skills/{skill}/feedback.md' not in fichiers,
+               'Contenu de skill inattendu · '+skill)
     version = fichiers['VERSION'].decode().strip()
     exiger(re.fullmatch(r'\d+\.\d+\.\d+(?:-rc\.\d+)?',version),'Version incorrecte.')
     return version, fichiers
@@ -191,6 +195,52 @@ def decrire(root):
     return port,domains
 
 
+def lire_skills(root, previous, active):
+    """Reconnaître les liens du plugin et les guides copiés par Clients 0.1.0."""
+    result = {}
+    for skill in SKILLS:
+        rel = 'skills/'+skill
+        d = root/rel
+        target = root/PLUGIN/rel
+        kind = 'absent'
+        notes = None
+        if os.path.lexists(d):
+            if d.is_symlink() or (WIN and d.lstat().st_reparse_tag):
+                if WIN:
+                    valid = d.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT and d.resolve(strict=True) == target
+                else:
+                    valid = os.readlink(d) == '../'+PLUGIN+'/'+rel
+                exiger(valid, 'Lien de skill inattendu · '+skill)
+                kind = 'lien'
+            else:
+                files = inventaire(d)
+                if active:
+                    exiger(files <= {'SKILL.md','feedback.md'} and
+                           direct(d/'SKILL.md').read_bytes() == previous[rel+'/SKILL.md'],
+                           'Skill modifiée localement · '+skill)
+                else:
+                    exiger(files <= {'feedback.md'}, 'Skill existante · '+skill)
+                exiger({f.name for f in d.iterdir()} == files, 'Sous-dossier local · '+skill)
+                kind = 'dossier'
+                if 'feedback.md' in files:
+                    notes = direct(d/'feedback.md').read_bytes()
+        exiger(not active or kind != 'absent', 'Skill manquante · '+skill)
+        if previous and os.path.lexists(target/'feedback.md'):
+            exiger(notes is None, 'Deux fichiers de retours à réconcilier · '+skill)
+            notes = direct(target/'feedback.md').read_bytes()
+        result[skill] = kind, notes
+    return result
+
+
+def preparer_lien(path, target):
+    if WIN:
+        # Jonction NTFS, sans élévation ni mode développeur.
+        subprocess.run(['node','-e',"require('node:fs').symlinkSync(process.argv[1],process.argv[2],'junction')",
+                        str(target),str(path)], check=True, timeout=15)
+    else:
+        path.symlink_to('../'+PLUGIN+'/skills/'+target.name, target_is_directory=True)
+
+
 def installer(root,args,stack):
     port,domains=decrire(root)
     src_version,src=paquet(BASE)
@@ -211,6 +261,7 @@ def installer(root,args,stack):
     if exists:
         ver,files=paquet(plugin)
         extra=inventaire(plugin)-set(files)
+        extra -= {f'skills/{name}/feedback.md' for name in SKILLS}
         exiger(not extra or (not active and extra <= {'.gitignore','.gitattributes'}),'Le dossier Clients contient des fichiers non gérés.')
         if active:
             exiger(active['version']==ver and active['signature']==hashage(files['empreintes.json']),
@@ -221,13 +272,8 @@ def installer(root,args,stack):
     exiger(not active or exists,'Le dossier du plugin manque.')
     if active:
         exiger(current and current['version']==active['version'],'Le catalogue ne correspond plus à la version installée.')
-    for skill in SKILLS:
-        d=root/'skills'/skill
-        if active:
-            exiger(inventaire(d)<={'SKILL.md','feedback.md'} and direct(d/'SKILL.md').read_bytes()==previous['skills/'+skill+'/SKILL.md'],
-                   'Skill modifiée localement · '+skill)
-        elif os.path.lexists(d):
-            exiger(inventaire(d)<={'feedback.md'},'Skill existante · '+skill)
+    skills=lire_skills(root, previous, active)
+    legacy=active and any(kind!='lien' for kind,_ in skills.values())
     domain=args.domaine or (active or {}).get('domain')
     pref=state/'domaine.json'
     if os.path.lexists(pref):
@@ -238,6 +284,8 @@ def installer(root,args,stack):
     if args.action=='diagnostic':
         print('Domaines disponibles · '+', '.join(domains))
         print('Version active · '+(active['version'] if active else 'aucune')+' · port '+str(port))
+        if legacy:
+            print('Anciennes copies des skills. Lance maj pour créer les liens.')
         if not domain:
             print('Choisis un domaine existant avec --domaine.')
             return
@@ -252,6 +300,7 @@ def installer(root,args,stack):
         return
     if args.action=='verifier':
         exiger(active and current and current['version']==ver and rendered==raw,'Installation incomplète.')
+        exiger(not legacy, 'Guides copiés détectés. Lance maj pour créer les liens.')
         print('Clients '+ver+' · '+domain+' · installation vérifiée')
         return
     with socket.socket() as sock:
@@ -286,7 +335,7 @@ def installer(root,args,stack):
     if new_entry:
         cat['plugins'].append(new_entry)
     before={CAT:catalog,META:raw}
-    for rel in (ACTIF,PRIVE+'/domaine.json',*INDEX,*('skills/'+name+'/SKILL.md' for name in SKILLS)):
+    for rel in (ACTIF,PRIVE+'/domaine.json',*INDEX):
         before[rel]=direct(root/rel).read_bytes() if os.path.lexists(root/rel) else None
     ref=uuid.uuid4().hex
     archive=backups/ref
@@ -303,12 +352,29 @@ def installer(root,args,stack):
                 target.parent.mkdir(parents=True,exist_ok=True)
                 target.write_bytes(data)
             paquet(stage)
+        for skill,(_,notes) in skills.items():
+            entry=Path(tmp)/skill
+            if src:
+                if notes is not None:
+                    (stage/'skills'/skill/'feedback.md').write_bytes(notes)
+                preparer_lien(entry,plugin/'skills'/skill)
+            elif notes is not None:
+                entry.mkdir(mode=0o700)
+                (entry/'feedback.md').write_bytes(notes)
+        exiger(lire_skills(root,previous,active)==skills, 'Skills modifiées pendant la préparation.')
         for rel,data in before.items():
             f=root/rel
             exiger((direct(f).read_bytes() if os.path.lexists(f) else None)==data,'Modification concurrente · '+rel)
         moved=installed=False
-        created=[]
+        operations=[]
+        def move(a,b):
+            exiger(not os.path.lexists(b), 'Emplacement occupé · '+str(b))
+            a.rename(b)
+            operations.append((b,a))
         try:
+            for skill,(kind,_) in skills.items():
+                if kind!='absent':
+                    move(root/'skills'/skill,Path(tmp)/('avant-'+skill))
             if exists:
                 plugin.rename(archive/'code')
                 moved=True
@@ -320,24 +386,18 @@ def installer(root,args,stack):
                 ecrire(root/ACTIF,encoder(dict(domain=domain,version=src_version,signature=hashage(src['empreintes.json']),original=original)))
             else:
                 (root/ACTIF).unlink()
-            for skill in SKILLS:
-                d=root/'skills'/skill
-                if src:
-                    if not d.exists():
-                        d.mkdir()
-                        created.append(d)
-                    ecrire(d/'SKILL.md',src['skills/'+skill+'/SKILL.md'])
-                else:
-                    (d/'SKILL.md').unlink()
+            for skill,(_,notes) in skills.items():
+                if src or notes is not None:
+                    move(Path(tmp)/skill,root/'skills'/skill)
+            if src:
+                installed_skills=lire_skills(root,src,True)
+                exiger(all(kind=='lien' for kind,_ in installed_skills.values()), 'Lien de skill absent.')
             ecrire(root/CAT,encoder(cat))
             for rel,data in indexer(root).items():
                 ecrire(root/rel,data)
-            if not src:
-                for skill in SKILLS:
-                    d=root/'skills'/skill
-                    if not any(d.iterdir()):
-                        d.rmdir()
         except BaseException:
+            for a,b in reversed(operations):
+                a.rename(b)
             if installed:
                 plugin.rename(stage)
             if moved:
@@ -349,9 +409,6 @@ def installer(root,args,stack):
                     ecrire(p,data)
                 elif p.exists():
                     p.unlink()
-            for d in created:
-                if not any(d.iterdir()):
-                    d.rmdir()
             raise
     print('Clients '+src_version+' activé' if src else 'Clients retiré. Fiches et déclarations conservées.')
 

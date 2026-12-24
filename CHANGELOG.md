@@ -1,0 +1,11 @@
+# Historique de Clients
+
+## 0.2.0 · 24 décembre 2026
+
+- Depuis **Projets liés**, crée un projet avec Projets+ 0.22.0 ou plus récent. Le domaine proposé reste modifiable.
+- Si le client ou le projet change pendant la création, vérifie le lien avant de rattacher le projet existant.
+- Les skills de création et de suivi utilisent désormais des liens symboliques sous Linux et des jonctions NTFS sous Windows. La mise à jour conserve les retours locaux et signale les guides modifiés.
+
+## 0.1.0
+
+- Première version du carnet avec suivi des devis, relances et règlements.

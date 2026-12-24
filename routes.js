@@ -58,7 +58,7 @@ function routes(ctx){
   }
   function summary(){
     const state=db.list();
-    return {epoch:state.epoch,clients:state.rows.map(c=>({id:c.id,name:c.name,contact:c.person||c.email||c.phone,rev:c.rev,archived:c.archived,
+    return {domain,epoch:state.epoch,clients:state.rows.map(c=>({id:c.id,name:c.name,contact:c.person||c.email||c.phone,rev:c.rev,archived:c.archived,
       projects:c.projects.map(p=>({slug:p.slug,valid:!!p.stamp&&p.stamp===stamp(root,p.slug),title:p.title}))}))};
   }
   async function link(q,req){
@@ -66,6 +66,8 @@ function routes(ctx){
     const c=db.list().rows.find(row=>row.id===q.id);
     check(c&&!c.archived&&c.rev===q.rev,'Le client a changé. Associe le projet existant depuis Clients.',409);
     const p=await project(q.slug,req);
+    check(q.hash===undefined||q.hash===p.edition.hash,
+      'Projet modifié depuis sa création. Vérifie la fiche avant de la lier.',409);
     c.projects.push({slug:q.slug,title:p.titre,stamp:stamp(root,q.slug)});
     const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(new Date());
     c.events.unshift({when:date,text:'Projet lié · '+p.titre});

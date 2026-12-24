@@ -7,7 +7,7 @@ const ClientsProjets=(()=>{
   const attach=document.getElementById('attach');
   const info=document.getElementById('project-info');
   const list=document.getElementById('linked');
-  const available=window.SM4RT_PAGES_PLUGINS?.some(page=>page.id==='projet-plus');
+  const available=()=>Array.isArray(window.SM4RT_PAGES_PLUGINS)&&window.SM4RT_PAGES_PLUGINS.some(page=>page?.id==='projet-plus');
   let client, linked, others, catalog, request, onChange, canCreate;
   const valid=s=>typeof s==='string'&&s.length<=180&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s);
   function title(){
@@ -22,6 +22,7 @@ const ClientsProjets=(()=>{
   }
   function draw(){
     title();
+    panel.hidden=!linked.length&&(!catalog||client.archived);
     list.replaceChildren();
     create.hidden=!canCreate||client.archived||!client.rev;
     for(const item of linked){
@@ -75,7 +76,7 @@ const ClientsProjets=(()=>{
     attach.hidden=client.archived||!choices.length;
     info.textContent=!catalog?'Projets+ indisponible. Les liens sont conservés.':
       client.archived?'Restaure cette fiche pour modifier les liens.':
-      choices.length||linked.length?'Enregistre la fiche pour conserver tes choix. Les projets restent inchangés.':
+      choices.length||linked.length||canCreate&&client.rev?'Enregistre la fiche pour conserver tes choix. Les projets restent inchangés.':
       'Aucun autre projet disponible.';
   }
   function reset(row,rows,changed){
@@ -84,21 +85,21 @@ const ClientsProjets=(()=>{
     client=row;
     canCreate=false;
     create.hidden=true;
-    create.href='/plugins/projet-plus/?nouveau=1&client='+encodeURIComponent(row.id);
+    create.href='/plugins/projet-plus/?nouveau=1&carnet=clients&client='+encodeURIComponent(row.id);
     linked=[...(row.projects||[])];
     others=new Set(rows.filter(c=>c.id!==row.id).flatMap(c=>(c.projects||[]).map(p=>p.slug)));
     onChange=changed;
-    panel.hidden=!linked.length&&(!available||client.archived);
+    panel.hidden=!linked.length;
     panel.open=!!linked.length;
     catalog=null;
     title();
     list.replaceChildren();
     attach.hidden=true;
     info.textContent='';
-    if(panel.open)load();
+    if(linked.length||!client.archived&&available())load();
   }
   async function load(){
-    if(!available){draw();return;}
+    if(!available()){catalog=null;canCreate=false;draw();return;}
     if(request)return;
     const controller=new AbortController();
     request=controller;
@@ -111,12 +112,13 @@ const ClientsProjets=(()=>{
         return r.json();
       })]);
       if(signal.aborted)return;
-      canCreate=data.clients===true&&data.domaines?.length>0;
+      if(!Array.isArray(data.projets)||!stamps||typeof stamps!=='object')throw Error();
+      canCreate=data.clients===true&&Array.isArray(data.domaines)&&data.domaines.length>0;
       const end=data.fin||['clos','abandonne'];
       catalog=data.projets.filter(p=>valid(p.slug)&&p.titre).map(p=>({
         slug:p.slug,titre:p.titre,stamp:stamps[p.slug],archive:p.archive||end.includes(p.statut)
       })).sort((a,b)=>a.titre.localeCompare(b.titre,'fr'));
-    }catch{if(signal.aborted)return;catalog=null;}
+    }catch{if(signal.aborted)return;catalog=null;canCreate=false;}
     finally{if(request===controller)request=null;}
     draw();
   }
@@ -152,5 +154,5 @@ const ClientsProjets=(()=>{
       }
     }
   }
-  return {reset,apply,verify};
+  return {reset,apply,verify,reload:load};
 })();

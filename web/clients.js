@@ -365,20 +365,29 @@ form.onsubmit=e=>{e.preventDefault();if(!record.archived)save();};
 $('archive').onclick=()=>save(true);
 $('later').onclick=()=>{field('date').value=day(7);form.oninput();};
 $('done').onclick=()=>{field('date').value=field('action').value='';form.oninput();};
-window.addEventListener('focus',async()=>{
+async function refreshLinks(){
   if(!state||$('data-dialog').open)return;
   if(!detail.open){refresh();return;}
   if(record?.rev&&!dirty&&!active){
     const previous=record;
     if(await refresh()&&detail.open&&record===previous&&!dirty&&!active){
       const updated=clients.find(c=>c.id===record.id);
-      if(updated&&(updated.rev!==record.rev||state.epoch!==epoch)){
+      if(!updated){
+        detail.close();
+        $('error').textContent='Client introuvable.';
+        $('error').hidden=false;
+      }else if(updated.rev!==record.rev||state.epoch!==epoch){
         editor(updated);
         $('projects').open=true;
-      }
+      }else if($('projects').open)ClientsProjets.reload();
     }
   }
-});
+}
+window.addEventListener('focus',refreshLinks);
+try{
+  const updates=new BroadcastChannel('sm4rt-clients');
+  updates.onmessage=event=>{if(event.data==='projet-lie')refreshLinks();};
+}catch{} // L’actualisation au retour au premier plan reste disponible.
 $('create-project').onclick=e=>{
   if(dirty){e.preventDefault();$('warning').textContent='Enregistre tes changements avant de créer le projet.';$('warning').hidden=false;}
 };

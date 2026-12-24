@@ -15,7 +15,7 @@ Les trois indicateurs filtrent la liste. Une recherche affine la sélection. Le 
 
 ## Projets et sauvegardes
 
-Avec Projets+, active l’édition du projet puis utilise **Projets liés** dans la fiche pour associer un projet existant. Crée d’abord tes nouvelles missions dans Projets+. Une fiche client peut référencer plusieurs projets. Le lien est conservé si Projets+ est absent. Le retour depuis Projets+ dépend de la version de ce plugin.
+Avec Projets+, active l’édition du projet puis utilise **Projets liés** dans la fiche pour associer un projet existant. À partir de Projets+ 0.22.0, ouvre une fiche client enregistrée et choisis **Créer un projet** dans **Projets liés**. Vérifie le client présélectionné et le domaine d’activité proposé par le carnet. Tu peux changer ce domaine avant de confirmer dans Projets+. Avec une version antérieure, crée le projet dans Projets+ et associe-le ensuite. Une fiche client peut référencer plusieurs projets. Le lien est conservé si Projets+ est absent. Le lien sous le titre du projet ouvre la fiche client. Sans Projets+, les références existantes restent consultables.
 
 Les fiches vivent dans `domaines/<domaine>/<identifiant>/<identifiant>.md`. Conserve la structure des tableaux et réserve la section **Notes libres** à tes ajouts manuels. Les archives restent consultables.
 

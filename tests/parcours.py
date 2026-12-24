@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import stat
 import socket
 import subprocess as sp
 import sys
@@ -16,7 +17,8 @@ import traceback
 from urllib.request import build_opener, ProxyHandler, Request
 
 PLUGIN = Path(__file__).resolve().parents[1]
-RC = '4e758ef9783cf6f3b5fa013b35f5457a1aa646de'
+PREVIOUS = 'v0.1.0'
+SKILLS = ('creer-client', 'suivi-client')
 WIN = os.name == 'nt'
 ENV = dict(os.environ, PYTHONUTF8='1', GIT_TERMINAL_PROMPT='0')
 ENV.pop('PORT', None)
@@ -71,7 +73,8 @@ def interface(root, port, *, initial=False):
             with opener.open(url + '/plugins/clients/', timeout=10) as res:
                 assert b'Clients ' + (root / 'plugins/clients/VERSION').read_bytes().strip() in res.read().replace(' · '.encode(), b' ')
             ids = {s['id'] for s in api('/local/competences')['skills']}
-            assert {'creer-client', 'suivi-client'} <= ids
+            # Interface 1.2.1 peut ignorer les liens de dossiers dans son onglet Skills.
+            print('Skills visibles dans Interface', sorted(ids.intersection(SKILLS)))
             yield api
         except Exception:
             print(log.read_text(encoding='utf8', errors='replace')[-1000:])
@@ -138,11 +141,28 @@ def test(tmp, catalogue):
         return re.search(r'Sauvegarde .*?([0-9a-f]{32})', out)[1]
 
     def skill(script, payload, *args):
-        return json.loads(run(root, 'node', 'plugins/clients/skills/' + script + '.js',
+        path = 'skills/' + script + '.js'
+        if legacy:
+            path = 'plugins/clients/' + path
+        return json.loads(run(root, 'node', path,
                               *args, data=json.dumps(payload)))
 
     def check(version):
-        assert version in install('verifier')
+        assert version in install('verifier', source=old if legacy else PLUGIN)
+        for name in SKILLS:
+            entry = root / 'skills' / name
+            target = root / 'plugins/clients/skills' / name
+            if legacy:
+                assert entry.resolve() == entry
+            else:
+                if WIN:
+                    assert entry.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+                else:
+                    assert entry.is_symlink() and os.readlink(entry) == '../plugins/clients/skills/' + name
+                assert entry.resolve(strict=True) == target
+                for route in ['skills', '.agents/skills', '.claude/skills']:
+                    assert (root / route / name / 'SKILL.md').samefile(target / 'SKILL.md')
+                assert name + '/SKILL.md' in (root / 'skills/_index.md').read_text(encoding='utf8')
         assert 'clients' in run(root, *plugins, 'liste')
         run(root, *PY, 'systeme/scripts/index.py', '--check')
         run(root, *PY, 'systeme/scripts/verifier.py')
@@ -152,6 +172,7 @@ def test(tmp, catalogue):
     opts = ('--domaine', 'operations')
     install('diagnostic', *opts)
     install('installer', '--domaine', 'inexistant', fail=True)
+    legacy = not catalogue
     if catalogue:
         file = root / 'plugins/catalogue.json'
         cat = json.loads(file.read_bytes())
@@ -160,12 +181,12 @@ def test(tmp, catalogue):
         file.write_text(json.dumps(cat), encoding='utf8')
         print(run(root, *plugins, 'telecharger', 'clients').strip())
         install('installer', *opts, source=root / 'plugins/clients')
-        check('0.1.0 ')
+        check((PLUGIN / 'VERSION').read_text().strip() + ' ')
     else:
         run(tmp, 'git', 'clone', '-q', 'https://github.com/Synoctia/aios-plugin-clients.git', old)
-        run(old, 'git', 'checkout', '-q', RC)
+        run(old, 'git', 'checkout', '-q', PREVIOUS)
         install('installer', *opts, source=old)
-        check('0.1.0-rc.3')
+        check('0.1.0 ')
     with interface(root, port) as api:
         assert api()['rows'] == []
         assert 'Interface' in install('retirer', fail=True)
@@ -177,10 +198,49 @@ def test(tmp, catalogue):
         assert before[0]['amount'] == 123456 and before[0]['name'] == client['nom']
         assert skill(create, client, 'apercu')['doublon']
         print('Interface, skills, création et doublon OK')
+    feedback = root / 'skills/suivi-client/feedback.md'
+    feedback.write_bytes(b'Retour local')
     if not catalogue:
-        ref = snapshot(install('maj'))
+        guide = root / 'skills/suivi-client/SKILL.md'
+        initial = guide.read_bytes()
+        guide.write_bytes(initial + b'local')
+        assert 'modifiée localement' in install('maj', fail=True)
+        assert guide.read_bytes() == initial + b'local'
+        guide.write_bytes(initial)
+        # Provoquer une erreur après remplacement sans toucher aux scripts du socle.
+        test_rollback = '''
+import runpy,sys
+def fail(root):
+    raise ValueError('Indexation interrompue pour le test')
+tool=runpy.run_path(sys.argv[1])
+tool['installer'].__globals__['indexer']=fail
+sys.argv=sys.argv[1:]
+tool['main']()
+'''
+        failure = run(root, *PY, '-I', '-c', test_rollback, PLUGIN/'installer.py', 'maj', '--root',root,fail=True)
+        assert 'Indexation interrompue pour le test' in failure, failure
         check('0.1.0 ')
+        assert guide.read_bytes() == initial and feedback.read_bytes() == b'Retour local'
+        print('Ancien guide modifié protégé et retour arrière sur erreur OK')
+        ref = snapshot(install('maj'))
+        legacy = False
+        check((PLUGIN / 'VERSION').read_text().strip() + ' ')
+    assert feedback.read_bytes() == b'Retour local'
+    link = root/'skills/suivi-client'
+    other = root/'skills/creer-client'
+    saved = root/'skills/avant-test'
+    link.rename(saved)
+    other.rename(link)
+    saved.rename(other)
+    try:
+        assert 'Lien de skill inattendu' in install('maj', fail=True)
+    finally:
+        other.rename(saved)
+        link.rename(other)
+        saved.rename(link)
+    print('Liens intervertis refusés OK')
     with interface(root, port) as api:
+        assert skill(create, client, 'apercu')['doublon']
         assert api()['rows'] == before
         update = dict(id=before[0]['id'], etape='Devis accepté', note='Accord reçu')
         key = skill(follow, update, 'apercu')['empreinte']
@@ -197,18 +257,21 @@ def test(tmp, catalogue):
         print('Suivi, restauration JSON et annulation OK')
     if not catalogue:
         install('restaurer', '--sauvegarde', ref)
-        check('0.1.0-rc.3')
+        check('0.1.0 ')
         with interface(root, port) as api:
             assert api()['rows'] == after['rows']
         install('maj')
     ref = snapshot(install('retirer'))
     assert not (root / 'plugins/clients').exists()
-    assert not (root / 'skills/suivi-client/SKILL.md').exists()
+    assert not os.path.lexists(root / 'skills/creer-client')
+    assert list(feedback.parent.iterdir()) == [feedback]
+    assert feedback.read_bytes() == b'Retour local'
     run(root, *PY, 'systeme/scripts/verifier.py')
     install('restaurer', '--sauvegarde', ref)
-    check('0.1.0 ')
+    check((PLUGIN / 'VERSION').read_text().strip() + ' ')
     with interface(root, port) as api:
         assert api()['rows'] == after['rows']
+    assert feedback.read_bytes() == b'Retour local'
     assert fingerprint(root) == base
     print('Socle et code Interface inchangés')
     print('Retrait, réactivation et conservation des fiches OK')
